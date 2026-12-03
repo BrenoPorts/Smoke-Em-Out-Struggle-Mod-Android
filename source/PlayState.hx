@@ -907,6 +907,7 @@ class PlayState extends MusicBeatState
 
 		addHitbox();
 		addPauseButton();
+		updateMobileControls();
 
 		super.create();
 	}
@@ -1428,14 +1429,6 @@ class PlayState extends MusicBeatState
 
 	override function closeSubState()
 	{
-		if (hitbox != null)
-			hitbox.visible = true;
-		if (pauseButton != null)
-		{
-			pauseButton.visible = true;
-			pauseButton.animation.play('idle');
-		}
-
 		if (paused)
 		{
 			if (FlxG.sound.music != null && !startingSong)
@@ -1478,8 +1471,29 @@ class PlayState extends MusicBeatState
 	var startedCountdown:Bool = false;
 	var canPause:Bool = true;
 
+	function updateMobileControls():Void
+	{
+		var show:Bool = startedCountdown && !inCutscene && !endingSong && subState == null;
+
+		if (hitbox != null)
+		{
+			hitbox.visible = show;
+			hitbox.active = show;
+		}
+
+		if (pauseButton != null)
+		{
+			if (show && !pauseButton.visible)
+				pauseButton.animation.play('idle');
+			pauseButton.visible = show;
+			pauseButton.active = show;
+		}
+	}
+
 	override public function update(elapsed:Float)
 	{
+		updateMobileControls();
+
 		#if !debug
 		perfectMode = false;
 		#end
@@ -1839,6 +1853,8 @@ class PlayState extends MusicBeatState
 
 	function endSong():Void
 	{
+		endingSong = true;
+		updateMobileControls();
 		canPause = false;
 		FlxG.sound.music.volume = 0;
 		vocals.volume = 0;

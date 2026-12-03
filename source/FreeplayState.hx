@@ -8,7 +8,11 @@ import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.math.FlxMath;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
+import flixel.util.FlxTimer;
+import lime.app.Future;
+import lime.media.AudioBuffer;
 import lime.utils.Assets;
+import openfl.media.Sound;
 
 using StringTools;
 
@@ -257,6 +261,88 @@ class FreeplayState extends MusicBeatState
 		}
 	}
 
+	static inline var MUSIC_DELAY:Float = 0.3;
+	static inline var MUSIC_CACHE_SIZE:Int = 3;
+
+	var musicCache:Map<String, Sound> = new Map<String, Sound>();
+	var musicCacheOrder:Array<String> = [];
+
+	var musicTimer:FlxTimer;
+	var musicRequest:Int = 0;
+	var currentMusic:String = null;
+
+	function queueSongMusic():Void
+	{
+		musicRequest++;
+		var request:Int = musicRequest;
+
+		if (musicTimer != null)
+			musicTimer.cancel();
+
+		musicTimer = new FlxTimer().start(MUSIC_DELAY, function(_)
+		{
+			musicTimer = null;
+			loadSongMusic(request);
+		});
+	}
+
+	function loadSongMusic(request:Int):Void
+	{
+		var id:String = Paths.inst(songs[curSelected].songName);
+		if (id == currentMusic)
+			return;
+
+		if (musicCache.exists(id))
+		{
+			playSongMusic(id, musicCache.get(id));
+			return;
+		}
+
+		var path:String = Assets.getPath(id);
+		var future:Future<AudioBuffer> = path != null ? new Future<AudioBuffer>(function() return AudioBuffer.fromFile(path), true) : Future.withValue(Assets.getAudioBuffer(id, false));
+
+		future.onComplete(function(buffer:AudioBuffer)
+		{
+			if (buffer == null)
+				return;
+
+			var sound:Sound = Sound.fromAudioBuffer(buffer);
+			cacheSongMusic(id, sound);
+
+			if (request == musicRequest)
+				playSongMusic(id, sound);
+		});
+	}
+
+	function playSongMusic(id:String, sound:Sound):Void
+	{
+		currentMusic = id;
+		FlxG.sound.playMusic(sound, 0);
+	}
+
+	function cacheSongMusic(id:String, sound:Sound):Void
+	{
+		if (musicCache.exists(id))
+			return;
+
+		musicCache.set(id, sound);
+		musicCacheOrder.push(id);
+
+		while (musicCacheOrder.length > MUSIC_CACHE_SIZE)
+			musicCache.remove(musicCacheOrder.shift());
+	}
+
+	override function destroy()
+	{
+		musicRequest++;
+		if (musicTimer != null)
+			musicTimer.cancel();
+		musicTimer = null;
+		musicCache.clear();
+		musicCacheOrder = [];
+		super.destroy();
+	}
+
 	function changeSelection(change:Int = 0)
 	{
 
@@ -276,9 +362,7 @@ class FreeplayState extends MusicBeatState
 		// lerpScore = 0;
 		#end
 
-		#if PRELOAD_ALL
-		FlxG.sound.playMusic(Paths.inst(songs[curSelected].songName), 0);
-		#end
+		queueSongMusic();
 
 		var bullShit:Int = 0;
 
