@@ -69,7 +69,7 @@ class OptionsMenu extends MusicBeatState
 			else
 			{
 				if (controls.BACK)
-					FlxG.switchState(new MainMenuState());
+					FlxG.switchState(() -> new MainMenuState());
 				if (controls.UP_P)
 					changeSelection(-1);
 				if (controls.DOWN_P)
@@ -99,9 +99,6 @@ class OptionsMenu extends MusicBeatState
 
 	function changeSelection(change:Int = 0)
 	{
-		#if !switch
-		NGio.logEvent('Fresh');
-		#end
 
 		FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
 

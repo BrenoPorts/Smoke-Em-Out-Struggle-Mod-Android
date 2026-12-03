@@ -1,24 +1,32 @@
 package;
 
+import androidmanager.callback.Callback;
+import androidmanager.view.Window;
+import flixel.FlxG;
 import flixel.FlxGame;
 import flixel.FlxState;
-import openfl.Assets;
+import haxe.CallStack;
+import lime.app.Application;
+import mobile.MobileInput;
+import mobile.StorageUtil;
 import openfl.Lib;
 import openfl.display.FPS;
 import openfl.display.Sprite;
 import openfl.events.Event;
+import openfl.events.UncaughtErrorEvent;
+import sys.io.File;
 
 class Main extends Sprite
 {
-	var gameWidth:Int = 1280; // Width of the game in pixels (might be less / more in actual pixels depending on your zoom).
-	var gameHeight:Int = 720; // Height of the game in pixels (might be less / more in actual pixels depending on your zoom).
-	var initialState:Class<FlxState> = TitleState; // The FlxState the game starts with.
-	var zoom:Float = -1; // If -1, zoom is automatically calculated to fit the window dimensions.
-	var framerate:Int = 60; // How many frames per second the game should run at.
-	var skipSplash:Bool = true; // Whether to skip the flixel splash screen that appears in release mode.
-	var startFullscreen:Bool = false; // Whether to start the game in fullscreen on desktop targets
+	var gameWidth:Int = 1280;
+	var gameHeight:Int = 720;
+	var initialState:Class<FlxState> = TitleState;
+	var framerate:Int = 60;
+	var skipSplash:Bool = true;
+	var startFullscreen:Bool = true;
 
-	// You can pretty much ignore everything from here on - your code should go in your states.
+	var game:FlxGame;
+	var fpsCounter:FPS;
 
 	public static function main():Void
 	{
@@ -30,47 +38,73 @@ class Main extends Sprite
 		super();
 
 		if (stage != null)
-		{
 			init();
-		}
 		else
-		{
 			addEventListener(Event.ADDED_TO_STAGE, init);
-		}
 	}
 
-	private function init(?E:Event):Void
+	function init(?E:Event):Void
 	{
 		if (hasEventListener(Event.ADDED_TO_STAGE))
-		{
 			removeEventListener(Event.ADDED_TO_STAGE, init);
-		}
 
 		setupGame();
 	}
 
-	private function setupGame():Void
+	function setupGame():Void
 	{
-		var stageWidth:Int = Lib.current.stage.stageWidth;
-		var stageHeight:Int = Lib.current.stage.stageHeight;
+		Lib.current.loaderInfo.uncaughtErrorEvents.addEventListener(UncaughtErrorEvent.UNCAUGHT_ERROR, onCrash);
 
-		if (zoom == -1)
+		game = new FlxGame(gameWidth, gameHeight, initialState, framerate, framerate, skipSplash, startFullscreen);
+		addChild(game);
+
+		fpsCounter = new FPS(0, 0, 0xFFFFFF);
+		addChild(fpsCounter);
+
+		stage.addEventListener(Event.RESIZE, onResize);
+		onResize();
+
+		Window.keepScreenOn = true;
+		Window.immersive = true;
+		Callback.init();
+		Callback.onPause.add(onAppPause);
+
+		FlxG.mouse.visible = false;
+		FlxG.android.preventDefaultKeys = [BACK];
+		MobileInput.init();
+	}
+
+	function onResize(?event:Event):Void
+	{
+		if (fpsCounter == null)
+			return;
+
+		var scale:Float = Math.min(stage.stageWidth / gameWidth, stage.stageHeight / gameHeight);
+		var offsetX:Float = (stage.stageWidth - gameWidth * scale) / 2;
+		var offsetY:Float = (stage.stageHeight - gameHeight * scale) / 2;
+
+		fpsCounter.scaleX = fpsCounter.scaleY = scale * 1.5;
+		fpsCounter.x = offsetX + 10 * scale;
+		fpsCounter.y = offsetY + 6 * scale;
+	}
+
+	function onAppPause():Void
+	{
+		if (Std.isOfType(FlxG.state, PlayState) && FlxG.state.subState == null)
+			MobileInput.inject(PAUSE);
+	}
+
+	function onCrash(event:UncaughtErrorEvent):Void
+	{
+		var message:String = Std.string(event.error) + '\n\n' + CallStack.toString(CallStack.exceptionStack(true));
+
+		try
 		{
-			var ratioX:Float = stageWidth / gameWidth;
-			var ratioY:Float = stageHeight / gameHeight;
-			zoom = Math.min(ratioX, ratioY);
-			gameWidth = Math.ceil(stageWidth / zoom);
-			gameHeight = Math.ceil(stageHeight / zoom);
+			File.saveContent(StorageUtil.getCrashPath() + 'crash-' + Date.now().getTime() + '.txt', message);
 		}
+		catch (e:Dynamic) {}
 
-		#if !debug
-		initialState = TitleState;
-		#end
-
-		addChild(new FlxGame(gameWidth, gameHeight, initialState, zoom, framerate, framerate, skipSplash, startFullscreen));
-
-		#if !mobile
-		addChild(new FPS(10, 3, 0xFFFFFF));
-		#end
+		Application.current.window.alert(message, 'FNF: Smoke \'Em Out Struggle crashed');
+		Sys.exit(1);
 	}
 }

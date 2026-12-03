@@ -1,8 +1,5 @@
 package;
 
-#if desktop
-import Discord.DiscordClient;
-#end
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.addons.transition.FlxTransitionableState;
@@ -117,10 +114,6 @@ class StoryMenuState extends MusicBeatState
 
 		trace("Line 70");
 		
-		#if desktop
-		// Updating Discord Rich Presence
-		DiscordClient.changePresence("In the Menus", null);
-		#end
 
 		for (i in 0...weekData.length)
 		{
@@ -222,6 +215,9 @@ class StoryMenuState extends MusicBeatState
 
 		trace("Line 165");
 
+		enableTouchMenu();
+		addBackButton();
+
 		super.create();
 	}
 
@@ -246,6 +242,13 @@ class StoryMenuState extends MusicBeatState
 
 		if (!movedBack)
 		{
+			if (!selectedWeek)
+			{
+				touchList(grpWeekText.members, curWeek, changeWeek);
+				touchTap(leftArrow, LEFT);
+				touchTap(rightArrow, RIGHT);
+			}
+
 			if (!selectedWeek)
 			{
 				if (controls.UP_P)
@@ -284,7 +287,7 @@ class StoryMenuState extends MusicBeatState
 		{
 			FlxG.sound.play(Paths.sound('cancelMenu'));
 			movedBack = true;
-			FlxG.switchState(new MainMenuState());
+			FlxG.switchState(() -> new MainMenuState());
 		}
 
 		super.update(elapsed);
